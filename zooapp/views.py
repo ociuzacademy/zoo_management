@@ -4,7 +4,14 @@ from django.core.mail import send_mail
 from django.conf import settings
 from Zoo_management.utils import render_to_pdf
 from .models import*
+# from .ai.animal_identifier import identify_animal
+from django.core.files.storage import default_storage
+from django.shortcuts import render
+from django.http import HttpResponse, HttpResponseRedirect
+from django.core.files.storage import default_storage
 
+from .models import Tbl_animal
+from .ai_animal import identify_animal
 # Create your views here.
 
 def index(request):
@@ -284,8 +291,9 @@ def admin_add_animal(request):
 		food=request.POST['food']
 		vaccination=request.POST['vaccination']
 		medical_history=request.POST['medical_history']
+		image=request.FILES.get('image')
 
-		aa=Tbl_animal(name=name,category=category,scientific_name=scientific_name,life_span=life_span,age=age,food=food,vaccination=vaccination,medical_history=medical_history)
+		aa=Tbl_animal(name=name,category=category,scientific_name=scientific_name,life_span=life_span,age=age,food=food,vaccination=vaccination,medical_history=medical_history,image=image	)
 		aa.save()
 		txt="""<script>alert('success..');window.location='/admin_add_animal/';</script>"""
 		return HttpResponse(txt)
@@ -295,6 +303,12 @@ def admin_add_animal(request):
 def admin_view_animal(request):
 	var=Tbl_animal.objects.all()
 	return render(request,'Admin/admin_view_animal.html',{'var':var})
+
+def admin_remove_animal(request):
+	ii=request.GET['id']
+	var=Tbl_animal.objects.all().filter(id=ii)
+	var.delete()
+	return HttpResponseRedirect('/admin_view_animal/')
 
 # *************************Staff**********************************
 def staff_home(request):
@@ -609,8 +623,172 @@ def user_profile(request):
 	myid=request.session['id']
 	var=Tbl_user.objects.all().filter(id=myid)
 	return render(request,'User/user_profile.html',{'var':var})
-	
-	
 
+# from django.views.decorators.csrf import ensure_csrf_cookie
 
+# @ensure_csrf_cookie
+def animal_identification(request):
 
+    if request.method == "POST":
+
+        image = request.FILES.get("animal_image")
+
+        # ==========================================
+        # CHECK IMAGE
+        # ==========================================
+
+        if not image:
+
+            return render(
+                request,
+                "User/animal_identification.html",
+                {
+                    "error": "Please upload an animal image."
+                }
+            )
+
+        try:
+
+            # ==========================================
+            # 1. SAVE UPLOADED IMAGE
+            # ==========================================
+
+            image_path = default_storage.save(
+                "ai_uploads/" + image.name,
+                image
+            )
+
+            image_url = default_storage.url(
+                image_path
+            )
+
+            # Reset uploaded file
+            image.seek(0)
+
+            # ==========================================
+            # 2. AI IDENTIFICATION
+            # ==========================================
+
+            result = identify_animal(image)
+
+            animal_name = result.get("animal")
+
+            confidence = float(
+                result.get("confidence", 0)
+            )
+
+            # ==========================================
+            # 3. CHECK WHETHER IMAGE IS AN ANIMAL
+            # ==========================================
+
+            if not result.get("is_animal", False):
+
+                return render(
+                    request,
+                    "User/animal_identification.html",
+                    {
+                        "result": result,
+                        "uploaded_image": image_url,
+                        "error": (
+                            "This image is not recognized "
+                            "as a supported zoo animal or bird. "
+                            "Please upload a clear animal image."
+                        )
+                    }
+                )
+
+            # ==========================================
+            # 4. CONFIDENCE LEVEL
+            # ==========================================
+
+            if confidence >= 70:
+
+                confidence_level = "High"
+
+                confidence_message = (
+                    "The AI is highly confident "
+                    "about this identification."
+                )
+
+            elif confidence >= 40:
+
+                confidence_level = "Moderate"
+
+                confidence_message = (
+                    "The AI has moderate confidence. "
+                    "A clearer image may improve the result."
+                )
+
+            else:
+
+                confidence_level = "Low"
+
+                confidence_message = (
+                    "The AI has low confidence. "
+                    "Please upload a clearer animal image."
+                )
+
+            # ==========================================
+            # 5. SEARCH ZOO DATABASE
+            # ==========================================
+
+            animal = None
+
+            if confidence >= 40:
+
+                predicted_name = (
+                    animal_name.lower().strip()
+                )
+
+                animals = Tbl_animal.objects.all()
+
+                for obj in animals:
+
+                    database_name = (
+                        obj.name.lower().strip()
+                    )
+
+                    if database_name in predicted_name:
+
+                        animal = obj
+                        break
+
+                    if predicted_name in database_name:
+
+                        animal = obj
+                        break
+
+            # ==========================================
+            # 6. RETURN RESULT
+            # ==========================================
+
+            return render(
+                request,
+                "User/animal_identification.html",
+                {
+                    "result": result,
+                    "animal": animal,
+                    "uploaded_image": image_url,
+                    "confidence_level": confidence_level,
+                    "confidence_message": confidence_message
+                }
+            )
+
+        except Exception as e:
+
+            return render(
+                request,
+                "User/animal_identification.html",
+                {
+                    "error": str(e)
+                }
+            )
+
+    # ==========================================
+    # GET REQUEST
+    # ==========================================
+
+    return render(
+        request,
+        "User/animal_identification.html"
+    )

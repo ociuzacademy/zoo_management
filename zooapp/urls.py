@@ -35,7 +35,7 @@ urlpatterns = [
     path('admin_checked_booking/',views.admin_checked_booking),
     path('admin_add_animal/',views.admin_add_animal),
     path('admin_view_animal/',views.admin_view_animal),
-    
+    path('admin_remove_animal/',views.admin_remove_animal),
 
     # Staff
     path('staff_home/',views.staff_home),
@@ -87,6 +87,7 @@ urlpatterns = [
 
     #User
     path('user_home/',views.user_home),
+    path('animal_identification/',views.animal_identification,name='animal_identification'),
     path('user_profile/',views.user_profile),
     
 

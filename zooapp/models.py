@@ -29,14 +29,21 @@ class Tbl_user(models.Model):
 	utype=models.CharField(max_length=100,default='')
 
 class Tbl_animal(models.Model):
-	name=models.CharField(max_length=100,default='')
-	category=models.CharField(max_length=100,default='')
-	scientific_name=models.CharField(max_length=100,default='')
-	life_span=models.CharField(max_length=100,default='')
-	age=models.CharField(max_length=100,default='')
-	food=models.CharField(max_length=100,default='')
-	vaccination=models.CharField(max_length=100,default='')
-	medical_history=models.CharField(max_length=100,default='')
+
+    name = models.CharField(max_length=100, default='')
+    category = models.CharField(max_length=100, default='')
+    scientific_name = models.CharField(max_length=100, default='')
+    life_span = models.CharField(max_length=100, default='')
+    age = models.CharField(max_length=100, default='')
+    food = models.CharField(max_length=100, default='')
+    vaccination = models.CharField(max_length=100, default='')
+    medical_history = models.CharField(max_length=100, default='')
+
+    image = models.ImageField(
+        upload_to='animals/',
+        null=True,
+        blank=True
+    )
 
 class Tbl_leave(models.Model):
 	user_id=models.ForeignKey(Tbl_user,on_delete=models.CASCADE,default='')
